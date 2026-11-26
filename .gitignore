@@ -1,0 +1,36 @@
+# Local environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js & TypeScript build outputs
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local databases & user uploads
+*.db
+*.db-journal
+*.sqlite
+dev.db
+prisma/*.db
+prisma/*.db-journal
+.private-uploads/
+public/uploads/
+
+# Supabase & tool scratch directories
+supabase/.temp/
+CampusCraft/
+.vscode/
+.DS_Store
+Thumbs.db
+npm-debug.log*
+coverage/

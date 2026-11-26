@@ -1,0 +1,407 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  STUDENT
+  CLIENT
+  ADMIN
+}
+
+enum Availability {
+  AVAILABLE
+  BUSY
+  UNAVAILABLE
+}
+
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  EXPERT
+}
+
+enum BudgetType {
+  FIXED
+  HOURLY
+}
+
+enum GigStatus {
+  DRAFT
+  OPEN
+  PAUSED
+  ASSIGNED
+  COMPLETED
+  CANCELLED
+}
+
+enum ProposalStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ProjectStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum AgreementStatus {
+  PENDING
+  ACCEPTED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum MilestoneStatus {
+  PENDING
+  IN_PROGRESS
+  SUBMITTED
+  APPROVED
+  REVISION_REQUESTED
+}
+
+enum DeliveryStatus {
+  SUBMITTED
+  APPROVED
+  REVISION_REQUESTED
+}
+
+enum PaymentStatus {
+  NOT_REQUIRED
+  PENDING
+  PAID
+  REFUNDED
+}
+
+model User {
+  id               String          @id @default(uuid())
+  clerkId          String?         @unique
+  email            String          @unique
+  name             String
+  role             Role            @default(STUDENT)
+  activeRole       String          @default("STUDENT")
+  avatarUrl        String?
+  university       String?
+  department       String?
+  semester         String?
+  registrationNumber String?       @unique
+  academicYear     String?
+  verificationStatus String         @default("PENDING")
+  isCampusVerified Boolean         @default(false)
+  verifiedDomain   String?
+  status           String          @default("ACTIVE")
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  studentProfile   StudentProfile?
+  verifications    StudentVerification[] @relation("VerificationStudent")
+  verificationReviews StudentVerification[] @relation("VerificationReviewer")
+  gigs             Gig[]           @relation("ClientGigs")
+  proposals        Proposal[]      @relation("StudentProposals")
+  projectsAsClient Project[]       @relation("ClientProjects")
+  projectsAsStudent Project[]      @relation("StudentProjects")
+  reviewsGiven     Review[]        @relation("ReviewsGiven")
+  reviewsReceived  Review[]        @relation("ReviewsReceived")
+  notifications    Notification[]
+  sentMessages     Message[]       @relation("SentMessages")
+  receivedMessages Message[]       @relation("ReceivedMessages")
+  reportsMade      Report[]        @relation("ReportsMade")
+  reportsAgainst   Report[]        @relation("ReportsAgainst")
+  deliveries       Delivery[]
+}
+
+model StudentProfile {
+  id                    String          @id @default(uuid())
+  userId                String          @unique
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  headline              String?
+  bio                   String?
+  location              String?
+  contactPreference     String?         @default("EMAIL")
+  availability          Availability    @default(AVAILABLE)
+  experienceLevel       ExperienceLevel @default(INTERMEDIATE)
+  preferredWorkType     String?         @default("REMOTE")
+  hourlyRate            Float?
+  githubUrl             String?
+  linkedinUrl           String?
+  portfolioWebsite      String?
+  completedProjectsCount Int            @default(0)
+  averageRating         Float           @default(0.0)
+  totalReviews          Int             @default(0)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  skills                StudentSkill[]
+  portfolioItems        Portfolio[]
+}
+
+model Skill {
+  id            String         @id @default(uuid())
+  name          String         @unique
+  category      String
+  createdAt     DateTime       @default(now())
+
+  studentSkills StudentSkill[]
+  gigSkills     GigSkill[]
+}
+
+model StudentSkill {
+  id               String          @id @default(uuid())
+  studentProfileId String
+  studentProfile   StudentProfile  @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  skillId          String
+  skill            Skill           @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  proficiency      ExperienceLevel @default(INTERMEDIATE)
+  createdAt        DateTime        @default(now())
+
+  @@unique([studentProfileId, skillId])
+}
+
+model Portfolio {
+  id               String         @id @default(uuid())
+  studentProfileId String
+  studentProfile   StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  title            String
+  description      String
+  imageUrl         String?
+  technologies     String
+  projectUrl       String?
+  githubUrl        String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model Gig {
+  id                     String          @id @default(uuid())
+  clientId               String
+  client                 User            @relation("ClientGigs", fields: [clientId], references: [id], onDelete: Cascade)
+  title                  String
+  description            String
+  category               String
+  budgetType             BudgetType      @default(FIXED)
+  minBudget              Float
+  maxBudget              Float
+  deadline               DateTime
+  estimatedDuration      String?
+  experienceRequirement  ExperienceLevel @default(INTERMEDIATE)
+  freelancersNeeded      Int             @default(1)
+  additionalInstructions String?
+  attachmentUrl          String?
+  status                 GigStatus       @default(OPEN)
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  skills                 GigSkill[]
+  proposals              Proposal[]
+  projects               Project[]
+  reports                Report[]
+}
+
+model GigSkill {
+  id        String   @id @default(uuid())
+  gigId     String
+  gig       Gig      @relation(fields: [gigId], references: [id], onDelete: Cascade)
+  skillId   String
+  skill     Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([gigId, skillId])
+}
+
+model Proposal {
+  id                 String         @id @default(uuid())
+  gigId              String
+  gig                Gig            @relation(fields: [gigId], references: [id], onDelete: Cascade)
+  studentId          String
+  student            User           @relation("StudentProposals", fields: [studentId], references: [id], onDelete: Cascade)
+  coverMessage       String
+  proposedPrice      Float
+  estimatedDays      Int
+  relevantExperience String?
+  portfolioReference String?
+  attachmentUrl      String?
+  status             ProposalStatus @default(PENDING)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  project            Project?
+
+  @@unique([gigId, studentId])
+}
+
+model Project {
+  id            String         @id @default(uuid())
+  gigId         String
+  gig           Gig            @relation(fields: [gigId], references: [id], onDelete: Restrict)
+  proposalId    String         @unique
+  proposal      Proposal       @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  clientId      String
+  client        User           @relation("ClientProjects", fields: [clientId], references: [id], onDelete: Restrict)
+  studentId     String
+  student       User           @relation("StudentProjects", fields: [studentId], references: [id], onDelete: Restrict)
+  title         String
+  description   String
+  agreedBudget  Float
+  deadline      DateTime
+  status        ProjectStatus  @default(ACTIVE)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  agreement     WorkAgreement?
+  milestones    Milestone[]
+  deliveries    Delivery[]
+  reviews       Review[]
+  paymentRecord PaymentRecord?
+}
+
+model WorkAgreement {
+  id               String          @id @default(uuid())
+  projectId        String          @unique
+  project          Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scopeOfWork      String
+  agreedBudget     Float
+  expectedDeadline DateTime
+  status           AgreementStatus @default(ACTIVE)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model Milestone {
+  id          String          @id @default(uuid())
+  projectId   String
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  dueDate     DateTime
+  amount      Float
+  orderIndex  Int             @default(1)
+  status      MilestoneStatus @default(PENDING)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  deliveries  Delivery[]
+}
+
+model Delivery {
+  id          String         @id @default(uuid())
+  projectId   String
+  project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestoneId String?
+  milestone   Milestone?     @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  studentId   String
+  student     User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  description String
+  fileUrl     String
+  fileName    String?
+  fileSize    Int?
+  status      DeliveryStatus @default(SUBMITTED)
+  feedback    String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model Review {
+  id           String   @id @default(uuid())
+  projectId    String
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reviewerId   String
+  reviewer     User     @relation("ReviewsGiven", fields: [reviewerId], references: [id], onDelete: Cascade)
+  targetUserId String
+  targetUser   User     @relation("ReviewsReceived", fields: [targetUserId], references: [id], onDelete: Cascade)
+  rating       Int
+  comment      String
+  createdAt    DateTime @default(now())
+
+  @@unique([projectId, reviewerId])
+}
+
+model Notification {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  link        String?
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Conversation {
+  id             String    @id @default(uuid())
+  gigId          String?
+  projectId      String?
+  participant1Id String
+  participant2Id String
+  lastMessageAt  DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+
+  messages       Message[]
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId     String
+  receiver       User         @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  content        String
+  isRead         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+}
+
+model Report {
+  id           String   @id @default(uuid())
+  reporterId   String
+  reporter     User     @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetUserId String?
+  targetUser   User?    @relation("ReportsAgainst", fields: [targetUserId], references: [id], onDelete: SetNull)
+  gigId        String?
+  gig          Gig?     @relation(fields: [gigId], references: [id], onDelete: SetNull)
+  reason       String
+  details      String?
+  status       String   @default("PENDING")
+  createdAt    DateTime @default(now())
+}
+
+model PaymentRecord {
+  id        String        @id @default(uuid())
+  projectId String        @unique
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount    Float
+  status    PaymentStatus @default(PENDING)
+  notes     String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model StudentVerification {
+  id                 String   @id @default(uuid())
+  userId             String
+  user               User     @relation("VerificationStudent", fields: [userId], references: [id], onDelete: Cascade)
+  registrationNumber String
+  department         String
+  academicYear       String
+  idCardPath         String
+  idCardFileName     String?
+  status             String   @default("PENDING")
+  rejectionReason    String?
+  reviewedById       String?
+  reviewer           User?    @relation("VerificationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt         DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([registrationNumber])
+}
